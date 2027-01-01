@@ -1,0 +1,16 @@
+{
+  "name": "OBS",
+  "colors": {
+    "background": "#1D1F26",
+    "card": "#272A33",
+    "text": "#FFFFFF",
+    "wire": "#718CDC",
+    "alert": "#E85E75"
+  },
+  "fonts": {
+    "heading": "",
+    "body": ""
+  },
+  "size": "normal",
+  "spacing": "normal"
+}

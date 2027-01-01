@@ -1,0 +1,16 @@
+{
+  "name": "YouTube",
+  "colors": {
+    "background": "#0F0F0F",
+    "card": "#212121",
+    "text": "#F1F1F1",
+    "wire": "#FF0033",
+    "alert": "#FFD600"
+  },
+  "fonts": {
+    "heading": "",
+    "body": ""
+  },
+  "size": "normal",
+  "spacing": "normal"
+}

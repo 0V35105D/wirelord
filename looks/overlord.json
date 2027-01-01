@@ -1,0 +1,16 @@
+{
+  "name": "Overlord",
+  "colors": {
+    "background": "#15171A",
+    "card": "#1D2024",
+    "text": "#EBE8E2",
+    "wire": "#BCC1C9",
+    "alert": "#DE2022"
+  },
+  "fonts": {
+    "heading": "Chakra Petch",
+    "body": "IBM Plex Mono"
+  },
+  "size": "normal",
+  "spacing": "normal"
+}

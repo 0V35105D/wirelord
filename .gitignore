@@ -1,0 +1,3 @@
+# Personal data. It belongs in ~/.local/share/wirelord, but never publish a copy left here.
+state.json
+state.json.tmp

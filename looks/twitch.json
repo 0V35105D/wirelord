@@ -1,0 +1,16 @@
+{
+  "name": "Twitch",
+  "colors": {
+    "background": "#0E0E10",
+    "card": "#18181B",
+    "text": "#EFEFF1",
+    "wire": "#9146FF",
+    "alert": "#FF4F4D"
+  },
+  "fonts": {
+    "heading": "",
+    "body": ""
+  },
+  "size": "normal",
+  "spacing": "normal"
+}

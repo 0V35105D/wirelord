@@ -1,0 +1,681 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Wirelord</title>
+<link rel="icon" href="data:,">
+<style>
+:root, .plain {
+  color-scheme: dark;
+  --background: #15171A; --card: #1D2024; --text: #EBE8E2; --wire: #BCC1C9; --alert: #DE2022;
+  --quiet: #BCC1C9; --edge: #7A706B; --rule: #625955; --alert-fill: #4A0404;
+  --heading: 'Chakra Petch', system-ui, sans-serif; --body: 'IBM Plex Mono', ui-monospace, monospace;
+  --size: 14px; --space: 1;
+}
+/* A look replaces the values above on :root. These parts keep them, so a bad look can always be undone. */
+.plain { color: var(--text); font: var(--size)/1.45 var(--body) }
+* { box-sizing: border-box }
+html { scroll-padding: calc(var(--head, 70px) + 20px) 0 20px }
+::selection { background: var(--text); color: var(--background) }
+::placeholder { color: var(--quiet); opacity: 1 }
+body { margin: 0; background: var(--background); color: var(--text); font: var(--size)/1.45 var(--body) }
+header { position: sticky; top: 0; z-index: 3; display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; padding: 12px 20px; background: var(--background); border-bottom: 1px solid var(--rule) }
+h1 { margin: 0; font: 700 1.43em var(--heading) }
+#status { color: var(--quiet); flex: 1 1 200px }
+#status.off { color: var(--text); border-left: 4px solid var(--alert); padding-left: 10px }
+#add { display: flex; gap: 8px; flex-wrap: wrap }
+#add label:has(input) { flex: 1 1 70px }
+#add input { width: 100% }
+input, select, textarea, button { font: inherit; color: var(--text); background: var(--background); border: 1px solid var(--edge); padding: calc(6px * var(--space)) 8px; border-radius: 0; min-width: 0 }
+button { cursor: pointer; background: var(--card) }
+button:hover:not(:disabled) { border-color: var(--text) }
+button:disabled { opacity: .45; cursor: not-allowed }
+:focus-visible { outline: 2px solid var(--text); outline-offset: 2px }
+#error { position: fixed; z-index: 4; left: 20px; bottom: 20px; right: 20px; max-width: 560px; padding: 12px 14px; background: var(--alert-fill); border: 1px solid var(--text) }
+#error:empty { display: none }
+main { position: relative; padding: 8px 20px 60px }
+#wires { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2 }
+#wires path { fill: none; stroke: var(--wire); stroke-width: 3; stroke-linecap: round }
+#wires path.lit { stroke: var(--text); stroke-width: 5 }
+#wires path.loose { stroke: var(--alert); stroke-width: 4 }
+section { display: grid; grid-template-columns: minmax(0, 1fr) clamp(56px, 18vw, 260px) minmax(0, 1fr); padding: calc(14px * var(--space)) 0 calc(22px * var(--space)); border-bottom: 1px solid var(--rule) }
+section > header { all: unset; grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: calc(10px * var(--space)) }
+h2 { margin: 0; font: 700 1.21em var(--heading) }
+.side { container-type: inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(12px * var(--space)); align-content: start }
+.side.in { grid-column: 3 }
+.side h3 { margin: 0; font: inherit; color: var(--quiet) }
+.empty { color: var(--quiet); margin: 0 }
+.card { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(8px * var(--space)); padding: calc(10px * var(--space)) 24px calc(12px * var(--space)) 12px; background: var(--card); border: 1px solid var(--rule) }
+.in .card { padding-left: 24px; padding-right: 12px }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center }
+.row > :first-child { flex: 1 1 90px }
+.name { font: 700 1.14em var(--heading); border-color: transparent; background: transparent; padding: 2px 4px; margin-left: -5px; overflow-wrap: anywhere; text-overflow: ellipsis }
+input.name:hover { border-color: var(--edge) }
+.in .name { padding: 2px 0; margin: 0 }
+.note { color: var(--quiet); margin: 0; overflow-wrap: anywhere }
+.value { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 9em; overflow: auto }
+textarea { resize: vertical; field-sizing: content; max-height: 12em }
+.dirty { border-color: var(--alert) }
+img { display: block; max-width: 100%; max-height: 110px; background: var(--background); justify-self: start }
+img:not([src]) { display: none }
+.jack { position: absolute; top: 50%; width: 26px; height: 26px; margin-top: -13px; padding: 0; border: 0; background: none; touch-action: none; cursor: grab }
+.jack::after { content: ''; position: absolute; inset: -9px }
+.jack svg { display: block; width: 100%; height: 100%; overflow: visible; fill: var(--background); stroke: var(--wire); stroke-width: 3; stroke-linejoin: round }
+.jack:hover svg { stroke: var(--text) }
+.jack .plug { display: none; fill: var(--text); stroke: none }
+.out .jack { right: -14px }
+.in .jack { left: -14px }
+.jack.on .plug { display: block }
+.jack.target svg { stroke: var(--text); fill: var(--alert) }
+.dragging { user-select: none; cursor: grabbing }
+.dragging .nofit { opacity: .3 }
+.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+.sure { background: var(--alert-fill); border-color: var(--text) }
+#blank { max-width: 60ch; margin: 24px 0; color: var(--quiet) }
+/* The look panel sits beside the wires, or above them when there is no room. */
+#bench { display: flex; align-items: flex-start }
+main { flex: 1 1 0; min-width: 0 }
+#look { order: 1; flex: 0 0 340px; position: sticky; top: var(--head, 70px); z-index: 3; max-height: calc(100vh - var(--head, 70px)); overflow: auto; overscroll-behavior: contain; background: var(--card); border-left: 1px solid var(--edge) }
+#look[hidden] { display: none }
+#look form { padding: 14px 16px 0 }
+#look fieldset { border: 0; margin: 0 0 18px; padding: 0; min-width: 0; display: grid; gap: 8px }
+#look legend { padding: 0; margin: 0 0 8px; color: var(--quiet) }
+#look h2 { margin: 0 0 12px }
+#look p { margin: 0; overflow-wrap: anywhere }
+.pair { display: grid; grid-template-columns: 7.5em minmax(0, 1fr); gap: 8px; align-items: center }
+.pair > :last-child { width: 100% }
+.color { display: flex; gap: 8px }
+.color input[type=color] { flex: 0 0 44px; height: 34px; padding: 3px; cursor: pointer }
+.color input:last-child { flex: 1 1 0; width: 0 }
+.color input:invalid { border-color: var(--alert) }
+.pick { display: grid; grid-template-columns: auto 64px minmax(0, 1fr); gap: 10px; align-items: center; padding: 6px 8px; border: 1px solid var(--rule); cursor: pointer; overflow-wrap: anywhere }
+.pick:hover { border-color: var(--text) }
+.pick:has(:checked) { border-color: var(--text); background: var(--background) }
+.pick.broken { cursor: default; border-color: var(--rule) }
+.pick.broken > span { grid-column: 1 / -1 }
+.pick input { margin: 0; accent-color: var(--text) }
+.pick svg { display: block; width: 64px; height: 28px }
+.pick small { display: block; font-size: 1em; color: var(--quiet) }
+.warn { display: grid; gap: 8px; justify-items: start; padding: 8px 10px; background: var(--alert-fill); border: 1px solid var(--alert) }
+.warn:empty { display: none }
+#save { position: sticky; bottom: 0; display: grid; gap: 8px; margin: 0 -16px; padding: 12px 16px; background: var(--card); border-top: 1px solid var(--edge) }
+#saving:empty { display: none }
+#save div { display: flex; gap: 8px }
+#save .go { flex: 1 1 auto; background: var(--text); border-color: var(--text); color: var(--background) }
+#save .go.sure { background: var(--alert-fill); color: var(--text) }
+@media (max-width: 899px) {
+  #bench { flex-direction: column; align-items: stretch }
+  #look { order: 0; flex: none; max-height: 60vh; border-left: 0; border-bottom: 1px solid var(--edge) }
+}
+/* Narrow cards, as in an OBS dock: fields take the full width and the buttons share one line. */
+@container (max-width: 18.6em) {
+  .card { display: flex; flex-wrap: wrap; gap: calc(6px * var(--space)) 4px; padding-left: 8px; padding-right: 18px }
+  .in .card { padding-left: 18px; padding-right: 8px }
+  .card > :not(.jack), .out .row > :not(button) { flex: 1 1 100%; min-width: 0 }
+  .card > img { flex: 0 1 auto }
+  .out .row { display: contents }
+  .row > button { padding-left: 4px; padding-right: 4px }
+  .row:first-child > button { order: 1 }
+}
+@container (max-width: 10em) {
+  .row > button { padding-left: 2px; padding-right: 2px; font-size: .86em }
+}
+@media (max-width: 480px) {
+  body > header { padding: 10px }
+  main { padding: 4px 10px 40px }
+  section { grid-template-columns: minmax(0, 1fr) clamp(40px, 14vw, 60px) minmax(0, 1fr) }
+}
+</style>
+
+<header>
+  <h1>Wirelord</h1>
+  <div id="status" role="status">Connecting…</div>
+  <button id="lookbutton" type="button" aria-expanded="false" aria-controls="look">Look</button>
+  <form id="add">
+    <label><span class="hidden">Type</span><select name="type"></select></label>
+    <label><span class="hidden">Name</span><input name="name" placeholder="Name" maxlength="80" required autocomplete="off"></label>
+    <button>Add output</button>
+  </form>
+</header>
+<div id="bench">
+<aside id="look" class="plain" aria-labelledby="looktitle" hidden>
+  <form>
+    <h2 id="looktitle">Look of this page</h2>
+    <fieldset>
+      <legend>Looks</legend>
+      <div id="looks" style="display: contents"></div>
+      <p id="folder" class="note"></p>
+    </fieldset>
+    <fieldset>
+      <legend>Colors</legend>
+      <div id="colors" style="display: contents"></div>
+      <div id="unreadable" style="display: contents" role="status"></div>
+    </fieldset>
+    <fieldset>
+      <legend>Fonts</legend>
+      <label class="pair">Headings <input name="heading" list="fonts" maxlength="80" placeholder="System font" autocomplete="off" spellcheck="false"></label>
+      <label class="pair">All else <input name="body" list="fonts" maxlength="80" placeholder="System font" autocomplete="off" spellcheck="false"></label>
+      <datalist id="fonts"></datalist>
+      <p id="nofont" class="warn" role="status"></p>
+    </fieldset>
+    <fieldset>
+      <legend>Size</legend>
+      <label class="pair">Text <select name="size"><option value="small">Small<option value="normal">Normal<option value="large">Large</select></label>
+      <label class="pair">Spacing <select name="spacing"><option value="normal">Normal<option value="compact">Compact</select></label>
+    </fieldset>
+    <fieldset>
+      <legend>Name</legend>
+      <label class="pair">Save as <input name="name" maxlength="60" required pattern=".*\S.*" autocomplete="off"></label>
+    </fieldset>
+    <div id="save">
+      <p id="saving" role="status"></p>
+      <div><button class="go">Save</button><button type="button" id="cancel">Cancel</button></div>
+    </div>
+  </form>
+</aside>
+<main><svg id="wires" aria-hidden="true"></svg>
+  <p id="blank" hidden>Nothing to wire yet. Add an output at the top. Text, image, media and browser sources in OBS appear here on their own.</p>
+</main>
+</div>
+<div id="error" class="plain" role="alert"></div>
+
+<script type="module">
+const LABELS = { text: 'Text', image: 'Image', sound: 'Sound', video: 'Video', web: 'Web page' }
+// One outline per type, drawn around the centre of a 26 by 26 box.
+const SHAPES = {
+  text: 'M13 2a11 11 0 1 0 0 22a11 11 0 1 0 0-22Z',
+  image: 'M3 3H23V23H3Z',
+  sound: 'M13 1L25 13L13 25L1 13Z',
+  video: 'M5 2L25 13L5 24Z',
+  web: 'M7 2.6H19L25 13L19 23.4H7L1 13Z',
+}
+// How each type can be ordered. Ties keep the usual order.
+const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' })
+const ORDERS = {
+  usual: ['Usual order', () => 0],
+  az: ['Name, A to Z', byName],
+  za: ['Name, Z to A', (a, b) => byName(b, a)],
+  newest: ['Last changed first', (a, b) => (b.edited || 0) - (a.edited || 0)],
+  oldest: ['Longest unchanged first', (a, b) => (a.edited || 0) - (b.edited || 0)],
+}
+const $ = selector => document.querySelector(selector)
+const main = $('main'), svg = $('#wires')
+let data = { obs: {}, outputs: [], inputs: [], wires: {} }
+let drag = null, lit = null, added = null
+const cards = new Map(), sections = {}
+
+function make(tag, props = {}, ...children) {
+  const element = Object.assign(document.createElement(tag), props)
+  element.append(...children)
+  return element
+}
+
+let errorTimer
+function complain(message) {
+  $('#error').textContent = message
+  clearTimeout(errorTimer)
+  errorTimer = setTimeout(() => $('#error').textContent = '', 8000)
+}
+async function send(method, path, body) {
+  try {
+    const response = await fetch(path, { method, headers: { 'content-type': 'application/json' }, body: body && JSON.stringify(body) })
+    const result = await response.json()
+    if (response.ok) return result
+    complain(result.error)
+  } catch { complain('Wirelord is not running. Start it again.') }
+}
+const putOutput = (id, body) => send('PUT', `/api/outputs/${id}`, body)
+const plug = (input, output) => send('PUT', `/api/wires/${encodeURIComponent(input)}`, { output })
+
+// ---- Cards
+
+// The socket at the end of a card. Pointing at it lights up the wires it holds.
+function makeJack(type, wires) {
+  // The list on each input does the same job for the keyboard and screen readers.
+  const jack = make('button', { className: 'jack', tabIndex: -1 })
+  jack.setAttribute('aria-hidden', 'true')
+  jack.innerHTML = `<svg viewBox="0 0 26 26" aria-hidden="true"><path d="${SHAPES[type]}"/><path class="plug" transform="translate(13 13) scale(.45) translate(-13 -13)" d="${SHAPES[type]}"/></svg>`
+  jack.onpointerenter = () => { lit = wires; draw() }
+  jack.onpointerleave = () => { lit = null; draw() }
+  return jack
+}
+
+for (const [type, label] of Object.entries(LABELS)) {
+  $('#add').type.append(new Option(label, type))
+  const out = make('div', { className: 'side out' }, make('h3', { textContent: 'Outputs' }))
+  const into = make('div', { className: 'side in' }, make('h3', { textContent: 'Inputs in OBS' }))
+  out.append(make('p', { className: 'empty', textContent: 'None yet. Add one at the top.' }))
+  into.append(make('p', { className: 'empty', textContent: 'OBS has none of these.' }))
+  const order = make('select')
+  for (const [key, [text]] of Object.entries(ORDERS)) order.append(new Option(text, key))
+  const stored = localStorage.getItem('order-' + type)
+  if (Object.hasOwn(ORDERS, stored)) order.value = stored
+  order.onchange = () => { localStorage.setItem('order-' + type, order.value); render() }
+  order.setAttribute('aria-label', `Order of ${label.toLowerCase()} outputs and inputs`)
+  const section = make('section', {}, make('header', {}, make('h2', { textContent: label }), order), out, into)
+  sections[type] = { section, out, into, order }
+  main.append(section)
+}
+
+// A field that stays private until Enter or the button. Incoming values never overwrite typing.
+function field(element, commit, button) {
+  let saved = ''
+  const mark = () => { const dirty = element.value !== saved; element.classList.toggle('dirty', dirty); if (button) button.disabled = !dirty }
+  const go = async () => { const value = element.value; if (value !== saved && await commit(value)) { saved = value; mark(); render() } }
+  element.addEventListener('input', () => { mark(); draw() })
+  element.addEventListener('keydown', event => {
+    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); go() }
+    if (event.key === 'Escape') { element.value = saved; mark(); render() }
+  })
+  button?.addEventListener('click', go)
+  return value => { const clean = element.value === saved; saved = value; if (clean) element.value = value; mark() }
+}
+
+function outputCard({ id, type, app }) {
+  const name = make('input', { className: 'name', maxLength: 80, autocomplete: 'off' })
+  const setName = field(name, value => putOutput(id, { name: value }))
+  const remove = make('button', { textContent: 'Delete' })
+  // Deleting cannot be undone, so it takes a second press.
+  const arm = sure => {
+    remove.classList.toggle('sure', sure)
+    remove.textContent = sure ? 'Sure?' : 'Delete'
+    remove.setAttribute('aria-label', sure ? `Press again to delete ${name.value}` : `Delete ${name.value}`)
+  }
+  remove.onclick = () => remove.classList.contains('sure') ? send('DELETE', `/api/outputs/${id}`) : arm(true)
+  remove.onblur = () => arm(false)
+  // A touch leaves on every tap, which would undo the first press.
+  remove.onpointerleave = event => event.pointerType === 'mouse' && arm(false)
+  const jack = makeJack(type, { output: id })
+  jack.onpointerdown = event => startDrag(event, { output: id, type, from: jack })
+  const card = make('div', { className: 'card' }, make('div', { className: 'row' }, name, remove))
+  const image = type === 'image' && make('img', { alt: '' })
+  if (image) { image.onload = draw; image.onerror = () => image.removeAttribute('src'); card.append(image) }
+  let setValue
+  const source = make('p', { className: 'note' })
+  const shown = make('p', { className: 'value' })
+  const editor = type === 'text' ? make('textarea', { rows: 1, maxLength: 5000 }) : make('input', { autocomplete: 'off', placeholder: type === 'web' ? 'https://' : 'Full path to the file' })
+  const apply = make('button', { textContent: 'Apply', title: 'Enter' })
+  setValue = field(editor, value => putOutput(id, { value }), apply)
+  const row = make('div', { className: 'row' }, editor, apply)
+  if (['image', 'sound', 'video'].includes(type)) {
+    const choose = make('button', { textContent: 'Choose…' })
+    choose.onclick = async () => { const picked = await send('POST', '/api/pick', { type }); if (picked?.path) putOutput(id, { value: picked.path }) }
+    row.append(choose)
+  }
+  card.append(row, shown, source, jack)
+  let last
+  return { card, jack, editor, update(output) {
+    const automatic = !!output.app, wired = Object.values(data.wires).includes(id)
+    setName(output.name); setValue(output.value)
+    name.title = output.name
+    name.setAttribute('aria-label', `Name of output ${output.name}`)
+    editor.setAttribute('aria-label', `Value of ${output.name}`)
+    row.hidden = automatic; row.style.display = automatic ? 'none' : ''
+    shown.hidden = source.hidden = !automatic
+    shown.textContent = output.value || '(empty)'; source.textContent = `From ${output.app}`
+    remove.disabled = wired; remove.title = wired ? 'Unplug its wires first' : ''
+    if (wired || !remove.classList.contains('sure')) arm(false)
+    jack.classList.toggle('on', wired)
+    if (image && last !== output.value) { last = output.value; output.value ? image.src = `/api/preview/${id}?${Date.now()}` : image.removeAttribute('src') }
+  } }
+}
+
+function inputCard({ id, type }) {
+  const jack = makeJack(type, { input: id })
+  jack.dataset.input = id; jack.dataset.type = type
+  jack.onpointerdown = event => { const output = data.wires[id]; if (output) startDrag(event, { output, type, from: cards.get('o:' + output).jack, pulled: id }) }
+  const name = make('div', { className: 'name' }), scenes = make('p', { className: 'note' }), value = make('p', { className: 'value' })
+  const choose = make('select')
+  choose.onchange = () => plug(id, choose.value || null)
+  const card = make('div', { className: 'card' }, name, scenes, value, choose, jack)
+  card.dataset.input = id; card.dataset.type = type
+  return { card, jack, update(input) {
+    name.textContent = input.name
+    scenes.textContent = input.scenes.length ? input.scenes.join(' · ') : 'Not in any scene'
+    value.textContent = input.value || '(empty)'
+    choose.setAttribute('aria-label', `Output wired to ${input.name}`)
+    // Replacing the options would close a list that is open, so only do it when they differ.
+    const options = [new Option('Not wired', ''), ...data.outputs.filter(o => o.type === type).map(o => new Option(o.name, o.id))]
+    if (options.length !== choose.length || options.some((option, n) => option.value !== choose[n].value || option.text !== choose[n].text)) choose.replaceChildren(...options)
+    choose.value = data.wires[id] || ''
+    jack.classList.toggle('on', !!data.wires[id])
+  } }
+}
+
+function arrange(side, wanted) {
+  const now = side.querySelectorAll('.card')
+  if (wanted.every((card, index) => card === now[index])) return
+  // moveBefore keeps the typing cursor where it is. Older browsers lack it.
+  for (const card of wanted) side.moveBefore ? side.moveBefore(card, null) : side.append(card)
+}
+
+function render() {
+  lookArrived()
+  const status = data.obs.connected ? 'Connected to OBS' : data.obs.problem
+  if ($('#status').textContent !== status) $('#status').textContent = status
+  $('#status').classList.toggle('off', !data.obs.connected)
+  const keep = new Set()
+  const place = (key, item, parent, build) => {
+    keep.add(key)
+    let card = cards.get(key)
+    if (card && card.card.parentNode !== parent) { card.card.remove(); card = null }
+    if (!card) { card = build(item); cards.set(key, card); parent.append(card.card) }
+    card.update(item)
+  }
+  for (const output of data.outputs) place('o:' + output.id, output, sections[output.type].out, outputCard)
+  for (const input of data.inputs) place('i:' + input.id, input, sections[input.type].into, inputCard)
+  for (const [key, { card }] of cards) if (!keep.has(key)) { card.remove(); cards.delete(key) }
+  for (const [type, { section, out, into, order }] of Object.entries(sections)) {
+    // Cards hold still while a wire is being dragged or a field has unsent typing.
+    if (!drag && !section.querySelector('.dirty')) {
+      const compare = ORDERS[order.value][1]
+      arrange(out, data.outputs.filter(o => o.type === type).sort(compare).map(o => cards.get('o:' + o.id).card))
+      arrange(into, data.inputs.filter(i => i.type === type).sort(compare).map(i => cards.get('i:' + i.id).card))
+    }
+    for (const side of [out, into]) side.querySelector('.empty').hidden = side.querySelector('.card') !== null
+    into.querySelector('.empty').textContent = data.obs.connected ? 'OBS has none of these.' : 'These appear once OBS is connected.'
+    section.hidden = !section.querySelector('.card')
+    section.style.display = section.hidden ? 'none' : ''
+  }
+  $('#blank').hidden = cards.size > 0
+  draw()
+  // A new output can land far down the page, so go to it, ready for its value.
+  const arrived = cards.get('o:' + added)
+  if (arrived) { added = null; arrived.card.scrollIntoView({ block: 'center' }); arrived.editor.focus({ preventScroll: true }) }
+}
+
+// ---- Wires
+
+function centre(element) {
+  const box = element.getBoundingClientRect(), origin = main.getBoundingClientRect()
+  return [box.x + box.width / 2 - origin.x, box.y + box.height / 2 - origin.y]
+}
+function curve([x1, y1], [x2, y2], className) {
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+  const reach = Math.max(40, Math.abs(x2 - x1) / 2)
+  path.setAttribute('d', `M${x1} ${y1}C${x1 + reach} ${y1 + 14} ${x2 - reach} ${y2 + 14} ${x2} ${y2}`)
+  path.setAttribute('class', className)
+  return path
+}
+function draw() {
+  const paths = []
+  for (const [input, output] of Object.entries(data.wires)) {
+    const from = cards.get('o:' + output), to = cards.get('i:' + input)
+    if (from && to && !(drag?.moved && drag.pulled === input)) paths.push(curve(centre(from.jack), centre(to.jack), lit && (lit.output === output || lit.input === input) ? 'lit' : ''))
+  }
+  if (drag?.moved) {
+    const origin = main.getBoundingClientRect()
+    paths.push(curve(centre(drag.from), [drag.x - origin.x, drag.y - origin.y], 'loose'))
+  }
+  svg.replaceChildren(...paths)
+}
+
+function startDrag(event, wire) {
+  if (event.button !== 0 || drag) return
+  drag = { ...wire, x: event.clientX, y: event.clientY, startX: event.clientX, startY: event.clientY, pointer: event.pointerId }
+}
+const inputAt = (x, y) => document.elementFromPoint(x, y)?.closest('[data-input]')
+function endDrag() {
+  drag = null
+  document.body.classList.remove('dragging')
+  document.querySelectorAll('.nofit, .target').forEach(element => element.classList.remove('nofit', 'target'))
+  render()
+}
+addEventListener('pointermove', event => {
+  if (!drag || event.pointerId !== drag.pointer) return
+  drag.x = event.clientX; drag.y = event.clientY
+  if (!drag.moved) {
+    if (Math.hypot(drag.x - drag.startX, drag.y - drag.startY) < 6) return
+    drag.moved = true
+    document.body.classList.add('dragging')
+    for (const input of data.inputs) if (input.type !== drag.type) cards.get('i:' + input.id).card.classList.add('nofit')
+    if (drag.pulled) { delete data.wires[drag.pulled]; drag.unplugged = plug(drag.pulled, null) }
+  }
+  document.querySelectorAll('.target').forEach(element => element.classList.remove('target'))
+  const over = inputAt(drag.x, drag.y)
+  if (over?.dataset.type === drag.type) cards.get('i:' + over.dataset.input)?.jack.classList.add('target')
+  draw()
+})
+addEventListener('pointerup', async event => {
+  if (!drag || event.pointerId !== drag.pointer) return
+  const { moved, output, type, unplugged } = drag
+  const over = moved && inputAt(event.clientX, event.clientY)
+  endDrag()
+  if (!over) return
+  if (over.dataset.type !== type) return complain(`This wire only fits inputs under ${LABELS[type]}.`)
+  const input = over.dataset.input
+  await unplugged
+  plug(input, output)
+})
+addEventListener('pointercancel', () => drag && endDrag())
+addEventListener('scroll', () => drag?.moved && draw())
+new ResizeObserver(draw).observe(main)
+new ResizeObserver(() => document.documentElement.style.setProperty('--head', $('body > header').offsetHeight + 'px')).observe($('body > header'))
+
+// ---- Look
+
+const COLORS = { background: 'Background', card: 'Cards', text: 'Text', wire: 'Wires', alert: 'Alerts' }
+// What each color is drawn on, and the contrast it needs there.
+const NEEDS = { text: [4.5, ['background', 'card']], wire: [3, ['background', 'card']], alert: [3, ['background', 'card']] }
+const panel = $('#look'), lookForm = panel.querySelector('form')
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
+
+const rgb = hex => [1, 3, 5].map(at => parseInt(hex.slice(at, at + 2), 16))
+// A share of one color, and the rest of the other.
+const mix = (a, b, share) => '#' + rgb(a).map((v, n) => Math.round(v * share + rgb(b)[n] * (1 - share)).toString(16).padStart(2, '0')).join('').toUpperCase()
+function light(hex) {
+  const [r, g, b] = rgb(hex).map(v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)
+  return .2126 * r + .7152 * g + .0722 * b
+}
+function contrast(a, b) {
+  const [low, high] = [light(a), light(b)].sort((x, y) => x - y)
+  return (high + .05) / (low + .05)
+}
+// Move from one color towards another until it can be read on every ground, or give up.
+function until(from, to, need, grounds, start = 0) {
+  for (let share = start; share <= 1.001; share += .02) {
+    const color = mix(to, from, Math.min(share, 1))
+    if (grounds.every(ground => contrast(color, ground) >= need)) return color
+  }
+}
+function closest(color, need, grounds) {
+  const options = ['#000000', '#FFFFFF'].map(end => until(color, end, need, grounds)).filter(Boolean)
+  const distance = option => rgb(option).reduce((sum, v, n) => sum + Math.abs(v - rgb(color)[n]), 0)
+  return options.sort((a, b) => distance(a) - distance(b))[0]
+}
+
+const fontStack = name => `${name ? JSON.stringify(name) + ', ' : ''}system-ui, sans-serif`
+let painted
+function paint(look) {
+  if (same(look, painted)) return
+  painted = structuredClone(look)
+  const root = document.documentElement.style
+  const values = {}
+  if (look) {
+    const { background, card, text, wire, alert } = look.colors, grounds = [background, card]
+    Object.assign(values, {
+      background, card, text, wire, alert,
+      quiet: until(background, text, 4.5, grounds, .78) || text,
+      edge: until(background, text, 3, grounds, .45) || text,
+      rule: mix(text, background, .3),
+      'alert-fill': [.25, .15, .08].map(share => mix(alert, background, share)).find(fill => contrast(text, fill) >= 4.5) || background,
+      heading: fontStack(look.fonts.heading), body: fontStack(look.fonts.body),
+      size: { small: '13px', normal: '14px', large: '18px' }[look.size], space: look.spacing === 'compact' ? .5 : 1,
+    })
+  }
+  for (const key of ['background', 'card', 'text', 'wire', 'alert', 'quiet', 'edge', 'rule', 'alert-fill', 'heading', 'body', 'size', 'space'])
+    key in values ? root.setProperty('--' + key, values[key]) : root.removeProperty('--' + key)
+  root.colorScheme = look && light(look.colors.background) > .18 ? 'light' : ''
+  // The way back to the panel has to stay visible on any look.
+  $('#lookbutton').classList.toggle('plain', !!look && contrast(look.colors.text, look.colors.card) < 3)
+  draw()
+}
+
+// draft is what the open panel shows. Only this window sees it until Save.
+let draft = null, picked = null, unsaved = false, replacing = false, told
+let looks = [], installed = []
+const touched = () => !!draft && (!same(draft, picked.look) || picked.file !== (data.look?.file ?? null))
+
+// Runs on every message from the server.
+function lookArrived() {
+  const now = data.look
+  if (!now) return
+  if (now.problem && now.problem !== told) complain(`${now.file}: ${now.problem} Using the basic look. Choose another under Look.`)
+  told = now.problem
+  if (!draft) paint(now.look || null)
+  else if (!unsaved && (now.file !== picked.file || !same(now.look, picked.look))) loadLooks().then(pickChosen)
+}
+
+// The colors the page has without any look file.
+function basicLook() {
+  const style = getComputedStyle(panel), colors = {}
+  for (const key in COLORS) colors[key] = style.getPropertyValue('--' + key).trim()
+  return { name: 'My look', colors, fonts: { heading: 'Chakra Petch', body: 'IBM Plex Mono' }, size: 'normal', spacing: 'normal' }
+}
+
+for (const [key, label] of Object.entries(COLORS)) {
+  const well = make('input', { type: 'color', tabIndex: -1 }), code = make('input', { name: key, pattern: '#[0-9A-Fa-f]{6}', required: true, maxLength: 7, autocomplete: 'off', spellcheck: false, title: 'A color such as #1A2B3C' })
+  well.setAttribute('aria-hidden', 'true')
+  const set = value => { draft.colors[key] = value.toUpperCase(); changed() }
+  well.oninput = () => { code.value = well.value.toUpperCase(); set(well.value) }
+  code.oninput = () => { if (code.validity.valid) { well.value = code.value; set(code.value) } }
+  $('#colors').append(make('label', { className: 'pair' }, label, make('span', { className: 'color' }, well, code)))
+}
+for (const key of ['heading', 'body']) lookForm[key].oninput = () => { draft.fonts[key] = lookForm[key].value.trim(); changed() }
+for (const key of ['size', 'spacing']) lookForm[key].onchange = () => { draft[key] = lookForm[key].value; changed() }
+lookForm.name.oninput = () => { draft.name = lookForm.name.value.trim(); changed() }
+
+function changed() {
+  unsaved = touched()
+  paint(draft)
+  askReplace(false)
+  // Colors
+  $('#unreadable').replaceChildren(...Object.entries(NEEDS).flatMap(([key, [need, on]]) => {
+    const grounds = on.map(ground => draft.colors[ground]), bad = on.filter(ground => contrast(draft.colors[key], draft.colors[ground]) < need)
+    if (!bad.length) return []
+    const better = closest(draft.colors[key], need, grounds)
+    const box = make('div', { className: 'warn' }, make('p', { textContent: `${COLORS[key]}: hard to see on ${bad.map(ground => ({ background: 'the background', card: 'cards' })[ground]).join(' and ')}.${better ? '' : ' No color works on both. Make the background and cards more alike.'}` }))
+    if (better) {
+      const fix = make('button', { type: 'button', textContent: 'Use the closest readable color' })
+      fix.setAttribute('aria-label', `Use the closest readable color for ${COLORS[key].toLowerCase()}`)
+      fix.onclick = () => { draft.colors[key] = better; fill(); lookForm[key].focus() }
+      box.append(fix)
+    }
+    return box
+  }))
+  // Fonts
+  const missing = [...new Set(Object.values(draft.fonts))].filter(font => font && installed.length && !installed.includes(font.toLowerCase()))
+  const notice = missing.length ? `Not installed here: ${missing.join(', ')}. A system font is used instead.` : ''
+  if ($('#nofont').textContent !== notice) $('#nofont').textContent = notice
+}
+// Put the draft into the fields.
+function fill() {
+  for (const key in COLORS) lookForm[key].value = lookForm[key].previousSibling.value = draft.colors[key]
+  for (const key of ['heading', 'body']) lookForm[key].value = draft.fonts[key]
+  for (const key of ['size', 'spacing', 'name']) lookForm[key].value = draft[key]
+  changed()
+}
+function pick(file, look) { picked = { file, look }; draft = structuredClone(look); fill() }
+
+async function loadLooks() {
+  const result = await send('GET', '/api/looks')
+  if (!result) return
+  looks = result.looks
+  $('#folder').textContent = `${looks.length ? 'Each look is a file. Add or remove them in' : 'There are no looks. Put look files in'} ${result.folder}`
+  const names = looks.map(({ look }) => look?.name.toLowerCase())
+  $('#looks').replaceChildren(...looks.map(({ file, look, problem }, n) => {
+    if (!look) return make('div', { className: 'pick broken' }, make('span', {}, file, make('small', { textContent: `Cannot be used. ${problem}` })))
+    const radio = make('input', { type: 'radio', name: 'file', value: file })
+    // A click also fires on the chosen look, which drops the changes made to it.
+    radio.onclick = () => pick(file, look)
+    const text = make('span', {}, look.name)
+    if (names.indexOf(names[n]) !== names.lastIndexOf(names[n])) text.append(make('small', { textContent: file }))
+    const label = make('label', { className: 'pick' }, radio)
+    const { background, card, text: ink, wire, alert } = look.colors
+    label.insertAdjacentHTML('beforeend', `<svg viewBox="0 0 64 28" aria-hidden="true"><path fill="${background}" d="M0 0H64V28H0Z"/><path fill="${card}" d="M0 5H20V23H0ZM44 5H64V23H44Z"/><path fill="none" stroke="${wire}" stroke-width="2.5" d="M20 10C34 10 30 18 44 18"/><path fill="${ink}" d="M4 9H15V11.5H4ZM49 9H60V11.5H49Z"/><path fill="${alert}" d="M4 16H10V18.5H4Z"/></svg>`)
+    label.append(text)
+    return label
+  }))
+  markPicked()
+  return true
+}
+const markPicked = () => lookForm.querySelectorAll('[name=file]').forEach(radio => radio.checked = radio.value === picked?.file)
+function pickChosen() {
+  if (panel.hidden) return
+  const chosen = looks.find(({ file, look }) => look && file === data.look?.file)
+  chosen ? pick(chosen.file, chosen.look) : pick(null, basicLook())
+  markPicked()
+}
+
+async function openLook() {
+  if (!await loadLooks()) return
+  panel.hidden = false
+  $('#lookbutton').setAttribute('aria-expanded', 'true')
+  pickChosen()
+  panel.scrollTop = 0
+  ;(lookForm.querySelector('[name=file]:checked') || lookForm.background).focus()
+  const names = await send('GET', '/api/fonts') || []
+  installed = names.map(name => name.toLowerCase())
+  $('#fonts').replaceChildren(...names.map(name => new Option(name)))
+  if (draft) changed()
+}
+function closeLook() {
+  panel.hidden = true
+  draft = picked = null
+  unsaved = false
+  $('#lookbutton').setAttribute('aria-expanded', 'false')
+  $('#lookbutton').focus()
+  paint(data.look?.look || null)
+}
+function askReplace(on) {
+  replacing = on
+  const go = lookForm.querySelector('.go')
+  go.classList.toggle('sure', on)
+  go.textContent = on ? 'Replace' : 'Save'
+  const notice = on ? `“${draft.name}” already exists. Press Replace to overwrite it, or change the name.` : ''
+  if ($('#saving').textContent !== notice) $('#saving').textContent = notice
+}
+// With unsaved changes the button leads to Save and Cancel instead of dropping them.
+$('#lookbutton').onclick = () => panel.hidden ? openLook() : touched() ? lookForm.querySelector('.go').focus() : closeLook()
+$('#cancel').onclick = closeLook
+lookForm.onsubmit = async event => {
+  event.preventDefault()
+  if (!touched()) return closeLook()
+  let file = picked.file, body = {}
+  if (!file || !same(draft, picked.look)) {
+    const named = looks.filter(({ look }) => look?.name.toLowerCase() === draft.name.toLowerCase())
+    const old = named.find(look => look.file === picked.file) || named[0]
+    if (old && !replacing) return askReplace(true)
+    file = old?.file || freeName(draft.name, looks.map(look => look.file.slice(0, -5).toLowerCase()), 'look') + '.json'
+    body = { look: draft, replace: !!old }
+  }
+  const result = await send('PUT', `/api/looks/${encodeURIComponent(file)}`, body)
+  if (!result) return loadLooks()
+  // The page changes when the server tells every window, so keep the draft on screen until then.
+  data.look = { file, look: structuredClone(draft) }
+  closeLook()
+}
+
+// ---- Start
+
+// A short name for an address or a file that no other one uses.
+function freeName(name, taken, other) {
+  const base = name.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50).replace(/-$/, '') || other
+  let free = base
+  for (let n = 2; taken.includes(free); n++) free = `${base}-${n}`
+  return free
+}
+
+$('#add').onsubmit = async event => {
+  event.preventDefault()
+  const form = event.target, name = form.name.value.trim(), type = form.type.value
+  const id = freeName(name, data.outputs.map(output => output.id), 'output')
+  added = id
+  if (await putOutput(id, { type, name })) form.name.value = ''
+  else added = null
+}
+const events = new EventSource('/events')
+events.onmessage = event => { data = JSON.parse(event.data); render() }
+events.onerror = () => { data.obs = { connected: false, problem: 'Wirelord is not running. Start it again.' }; render() }
+document.fonts?.ready.then(draw)
+</script>

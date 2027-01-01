@@ -1,0 +1,16 @@
+{
+  "name": "Kick",
+  "colors": {
+    "background": "#0B0E0F",
+    "card": "#191B1F",
+    "text": "#FFFFFF",
+    "wire": "#53FC18",
+    "alert": "#FF5A5F"
+  },
+  "fonts": {
+    "heading": "",
+    "body": ""
+  },
+  "size": "normal",
+  "spacing": "normal"
+}
