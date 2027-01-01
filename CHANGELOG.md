@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 (not released yet)
+## 0.1.0 (2027-01-01)
 
 The first public version, for Linux.
 

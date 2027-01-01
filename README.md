@@ -12,7 +12,7 @@ It runs on your own computer, for Linux. Windows is planned.
 
 You need OBS 28 or newer, and [Node](https://nodejs.org) 22 or newer. To see which Node you have, run `node --version`.
 
-1. Download the source code zip from the [latest release](../../releases/latest).
+1. Download the source code zip from the [latest release](https://github.com/0V35105D/wirelord/releases/latest).
 2. Unzip it and rename the folder to `wirelord` in your home folder.
 3. In OBS, open Tools > WebSocket Server Settings, turn on Enable WebSocket server, and press Apply. You only do this once.
 4. Start Wirelord:
